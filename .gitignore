@@ -6,4 +6,5 @@ venv/
 data/*.csv
 data/*.xlsx
 node_modules/
-dist/
+dist/data/
+reports/figures/*.png
