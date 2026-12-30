@@ -70,7 +70,7 @@ def predict_revenue(payload: PredictRequest):
         "note": "Revenue-only estimate from Online Retail II; no profit/margin claims.",
     }
     
-RAG_SOURCES_DIR = Path(__file__).resolve().parent.parent / "docs" / "rag_sources"
+RAG_SOURCES_DIR = Path(__file__).resolve().parent / "docs" / "rag_sources"
 BANNED_CLAIMS = ("profit", "margin", "cogs")
 
 
