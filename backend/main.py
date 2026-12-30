@@ -69,3 +69,54 @@ def predict_revenue(payload: PredictRequest):
         "inputs": payload.model_dump(),
         "note": "Revenue-only estimate from Online Retail II; no profit/margin claims.",
     }
+    
+RAG_SOURCES_DIR = Path(__file__).resolve().parent.parent / "docs" / "rag_sources"
+BANNED_CLAIMS = ("profit", "margin", "cogs")
+
+
+class AskRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+
+
+def _load_rag_sources() -> dict[str, str]:
+    sources: dict[str, str] = {}
+    for name in ("retail_kpis.md", "ml_limitations.md"):
+        file_path = RAG_SOURCES_DIR / name
+        if file_path.exists():
+            sources[name] = file_path.read_text(encoding="utf-8")
+    return sources
+
+
+def _contains_disallowed_claim(text: str) -> bool:
+    lowered = text.lower()
+    return any(term in lowered for term in BANNED_CLAIMS)
+
+
+@app.post("/ask")
+def ask_rag(payload: AskRequest):
+    sources = _load_rag_sources()
+    if not sources:
+        raise HTTPException(status_code=404, detail="RAG source files not found")
+
+    q = payload.question.strip()
+    if _contains_disallowed_claim(q):
+        return {
+            "question": q,
+            "answer": "Profit, margin, aur COGS ka data is project mein grounded nahi hai; sirf Online Retail II revenue KPIs aur model limitations available hain.",
+            "sources_used": list(sources.keys()),
+        }
+
+    snippets = []
+    for name, content in sources.items():
+        lines = [line.strip() for line in content.splitlines() if line.strip()]
+        snippets.append(f"[{name}] " + " ".join(lines[:4]))
+
+    return {
+        "question": q,
+        "answer": " | ".join(snippets),
+        "sources_used": list(sources.keys()),
+    }
+ 
+    
+    
+    
