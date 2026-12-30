@@ -1,122 +1,135 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import { getHealth, predictRevenue, askRag } from "./api/stockpulse";
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [health, setHealth] = useState("checking");
+  const [inputs, setInputs] = useState({
+    lag_1: 12000,
+    lag_2: 11000,
+    roll_mean_3: 11500,
+  });
+  const [chartData, setChartData] = useState([]);
+  const [predictStatus, setPredictStatus] = useState("");
+
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [askStatus, setAskStatus] = useState("");
+
+  useEffect(() => {
+    getHealth()
+      .then(() => setHealth("online"))
+      .catch(() => setHealth("offline"));
+  }, []);
+
+  async function handlePredict(e) {
+    e.preventDefault();
+    setPredictStatus("loading");
+    try {
+      const payload = {
+        lag_1: Number(inputs.lag_1),
+        lag_2: Number(inputs.lag_2),
+        roll_mean_3: Number(inputs.roll_mean_3),
+      };
+      const data = await predictRevenue(payload);
+      const predicted =
+        data.predicted_revenue ?? data.prediction ?? data.revenue ?? 0;
+
+      setChartData([
+        { label: "Lag 2", revenue: payload.lag_2 },
+        { label: "Lag 1", revenue: payload.lag_1 },
+        { label: "Roll Mean 3", revenue: payload.roll_mean_3 },
+        { label: "Forecast", revenue: Number(predicted) },
+      ]);
+      setPredictStatus("ready");
+    } catch (err) {
+      setPredictStatus(err.message || "Predict failed");
+    }
+  }
+
+  async function handleAsk(e) {
+    e.preventDefault();
+    if (!question.trim()) {
+      setAskStatus("Pehle koi sawaal likho.");
+      return;
+    }
+    setAskStatus("loading");
+    setAnswer("");
+    try {
+      const data = await askRag(question.trim());
+      setAnswer(data.answer || JSON.stringify(data));
+      setAskStatus("ready");
+    } catch (err) {
+      setAskStatus(err.message || "Ask failed");
+    }
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
+    <main style={{ maxWidth: 900, margin: "2rem auto", fontFamily: "sans-serif" }}>
+      <h1>StockPulse Lite — Revenue Forecast</h1>
+      <p>Status: <strong>{health}</strong></p>
+      <p style={{ fontSize: 13, opacity: 0.8 }}>
+        Revenue-only estimates (Online Retail II). No profit, margin, or COGS claims.
+      </p>
+
+      <form onSubmit={handlePredict} style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+        <input
+          type="number"
+          value={inputs.lag_1}
+          onChange={(e) => setInputs({ ...inputs, lag_1: e.target.value })}
+          placeholder="lag_1"
+        />
+        <input
+          type="number"
+          value={inputs.lag_2}
+          onChange={(e) => setInputs({ ...inputs, lag_2: e.target.value })}
+          placeholder="lag_2"
+        />
+        <input
+          type="number"
+          value={inputs.roll_mean_3}
+          onChange={(e) => setInputs({ ...inputs, roll_mean_3: e.target.value })}
+          placeholder="roll_mean_3"
+        />
+        <button type="submit">Predict Revenue</button>
+      </form>
+
+      {predictStatus && predictStatus !== "ready" && <p>{predictStatus}</p>}
+
+      <div style={{ width: "100%", height: 300, marginBottom: 28 }}>
+        <ResponsiveContainer>
+          <BarChart data={chartData}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="label" />
+            <YAxis />
+            <Tooltip />
+            <Bar dataKey="revenue" />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      <section>
+        <h2>Assistant (/ask)</h2>
+        <form onSubmit={handleAsk} style={{ display: "flex", gap: 8 }}>
+          <input
+            style={{ flex: 1 }}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask about KPIs or ML limitations..."
+          />
+          <button type="submit">Ask</button>
+        </form>
+        {askStatus && <p>{askStatus}</p>}
+        {answer && <pre style={{ whiteSpace: "pre-wrap" }}>{answer}</pre>}
       </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    </main>
+  );
 }
-
-export default App
