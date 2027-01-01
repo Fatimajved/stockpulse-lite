@@ -117,6 +117,32 @@ def ask_rag(payload: AskRequest):
         "sources_used": list(sources.keys()),
     }
  
+@app.get("/api/kpis")
+def get_kpis():
+    kpi_path = RAG_SOURCES_DIR / "retail_kpis.md"
+    if not kpi_path.exists():
+        raise HTTPException(status_code=404, detail="retail_kpis.md not found")
+    return {
+        "source": "retail_kpis.md",
+        "raw_markdown": kpi_path.read_text(encoding="utf-8"),
+        "note": "Transactions table ke liye abhi CSV dataset file backend mein موجود nahi hai.",
+    }
+
     
-    
+@app.get("/api/transactions")
+def get_transactions(
+    search: str = "",
+    category: str = "",
+    page: int = 1,
+    page_size: int = 20,
+):
+    return {
+        "items": [],
+        "total": 0,
+        "page": page,
+        "page_size": page_size,
+        "filters": {"search": search, "category": category},
+        "note": "Dataset CSV file abhi backend mein add nahi hui.",
+    }
+
     
